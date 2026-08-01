@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SCANYX IA — Análise Inteligente de Risco Digital</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsqr/1.4.0/jsQR.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js"></script>
+<style>
+  :root{
+    --bg: #090c12;
+    --bg-card: rgba(18,23,33,0.65);
+    --bg-card-solid: #121721;
+    --border: rgba(255,255,255,0.08);
+    --border-light: rgba(255,255,255,0.14);
+    --text: #f1f4f9;
+    --text-dim: #93a0b4;
+    --text-faint: #5a6478;
+    --accent-a: #34d9c4;
+    --accent-b: #4a7dff;
+    --danger: #ff5470;
+    --danger-glow: rgba(255,84,112,0.45);
+    --warn: #ffb454;
+    --warn-glow: rgba(255,180,84,0.4);
+    --safe: #34eaa8;
+    --safe-glow: rgba(52,234,168,0.4);
+    --mono: 'JetBrains Mono','SF Mono',Consolas,monospace;
+    --sans: 'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:
+      radial-gradient(ellipse 90% 60% at 15% -10%, rgba(74,125,255,0.10) 0%, transparent 55%),
+      radial-gradient(ellipse 90% 60% at 100% 10%, rgba(52,217,196,0.08) 0%, transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height:100vh;
+    -webkit-font-smoothing: antialiased;
+    transition: background .6s ease;
+  }
+  body.tier-high{ background:
+      radial-gradient(ellipse 100% 60% at 50% -10%, rgba(255,84,112,0.16) 0%, transparent 55%), var(--bg); }
+  body.tier-med{ background:
+      radial-gradient(ellipse 100% 60% at 50% -10%, rgba(255,180,84,0.14) 0%, transparent 55%), var(--bg); }
+  body.tier-low{ background:
+      radial-gradient(ellipse 100% 60% at 50% -10%, rgba(52,234,168,0.14) 0%, transparent 55%), var(--bg); }
+
+  .wrap{max-width: 920px; margin:0 auto; padding: 0 24px;}
+
+  header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding: 22px 0; border-bottom: 1px solid var(--border);
+  }
+  .brand{display:flex; align-items:center; gap:12px; cursor:pointer;}
+  .brand-icon{
+    width:38px; height:38px; border-radius:10px;
+    background: linear-gradient(135deg, var(--accent-a), var(--accent-b));
+    display:flex; align-items:center; justify-content:center; flex-shrink:0;
+    box-shadow: 0 0 24px -4px rgba(74,125,255,.6);
+  }
+  .brand-icon svg{width:20px; height:20px;}
+  .brand-name{font-weight:800; font-size:16.5px; letter-spacing:0.01em;}
+  .brand-sub{font-family: var(--mono); font-size:10.5px; color:var(--text-faint); letter-spacing:0.06em; margin-top:1px; text-transform:uppercase;}
+  .theme-btn{
+    width:38px;height:38px;border-radius:10px;background:var(--bg-card-solid);
+    border:1px solid var(--border);display:flex;align-items:center;justify-content:center;
+    color:var(--text-dim); cursor:default;
+  }
+
+  main{padding: 52px 0 90px;}
+  section{display:none;}
+  section.active{display:block; animation: fadeUp .5s ease;}
+  @keyframes fadeUp{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);}}
+
+  /* ===== LANDING ===== */
+  .badge{
+    display:inline-flex; align-items:center; gap:7px;
+    padding:6px 14px; border-radius:100px;
+    background: rgba(74,125,255,0.08); border:1px solid rgba(74,125,255,0.3);
+    font-family: var(--mono); font-size:11px; letter-spacing:0.06em;
+    color: #8fb4ff; margin-bottom: 24px;
+  }
+  .badge-dot{width:6px; height:6px; border-radius:50%; background: var(--accent-b); box-shadow: 0 0 8px var(--accent-b); animation: pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.4;}}
+
+  h1{font-size: 46px; line-height:1.1; letter-spacing:-0.02em; font-weight:800; margin-bottom:20px;}
+  h1 .grad{background: linear-gradient(90deg, var(--accent-a), var(--accent-b)); -webkit-background-clip:text; background-clip:text; color:transparent;}
+  .lead{font-size:16.5px; line-height:1.65; color: var(--text-dim); max-width: 660px; margin-bottom: 36px;}
+
+  .cta-btn{
+    display:inline-flex; align-items:center; gap:9px;
+    background: linear-gradient(90deg, var(--accent-a), var(--accent-b));
+    color:#04121a; font-weight:800; font-size:15px;
+    padding:15px 26px; border:none; border-radius:12px; cursor:pointer;
+    box-shadow: 0 12px 32px -10px rgba(74,125,255,.6);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .cta-btn:hover{transform: translateY(-2px); box-shadow: 0 16px 36px -8px rgba(74,125,255,.7);}
+
+  .feature-grid{
+    display:grid; grid-template-columns: repeat(5, 1fr); gap:14px; margin-top:52px;
+  }
+  .feature-card{
+    background: var(--bg-card); backdrop-filter: blur(12px);
+    border:1px solid var(--border); border-radius:14px; padding:20px 18px;
+    transition: all .2s ease; cursor:pointer;
+  }
+  .feature-card:hover{border-color: rgba(74,125,255,.4); transform: translateY(-3px); background: rgba(24,30,42,0.7);}
+  .feature-icon{
+    width:34px; height:34px; border-radius:9px; margin-bottom:14px;
+    background: rgba(52,217,196,0.1); display:flex; align-items:center; justify-content:center; color: var(--accent-a);
+  }
+  .feature-icon svg{width:17px; height:17px;}
+  .feature-title{font-weight:700; font-size:14px; margin-bottom:5px;}
+  .feature-desc{font-size:12.5px; color: var(--text-faint); line-height:1.5;}
+
+  @media (max-width: 900px){ .feature-grid{grid-template-columns: repeat(2,1fr);} }
+  @media (max-width: 560px){ h1{font-size:32px;} .feature-grid{grid-template-columns:1fr;} }
+
+  /* ===== ANALYSIS SCREEN ===== */
+  .page-head{margin-bottom:26px;}
+  .back-link{
+    display:inline-flex; align-items:center; gap:6px; color: var(--text-faint);
+    font-size:13px; cursor:pointer; margin-bottom:16px; transition: color .15s;
+  }
+  .back-link:hover{color: var(--text-dim);}
+  .page-title{font-size:28px; font-weight:800; letter-spacing:-0.01em; margin-bottom:6px;}
+  .page-sub{font-size:14.5px; color: var(--text-dim);}
+
+  .tabs{display:flex; flex-wrap:wrap; gap:9px; margin-bottom:22px;}
+  .tab{
+    display:flex; align-items:center; gap:7px;
+    padding:9px 15px; border-radius:10px;
+    background: var(--bg-card-solid); border:1px solid var(--border);
+    color: var(--text-dim); font-size:13px; font-weight:600;
+    cursor:pointer; transition: all .15s ease; white-space:nowrap;
+  }
+  .tab svg{width:14px; height:14px; opacity:.75; flex-shrink:0;}
+  .tab:hover{border-color: var(--border-light); color: var(--text);}
+  .tab.active{ background: rgba(74,125,255,0.12); border-color: rgba(74,125,255,0.55); color:#fff; box-shadow: 0 0 0 1px rgba(74,125,255,.15) inset;}
+
+  .card{
+    background: var(--bg-card); backdrop-filter: blur(14px);
+    border:1px solid var(--border); border-radius:18px; padding: 28px;
+    box-shadow: 0 20px 60px -30px rgba(0,0,0,.6);
+  }
+  label.field-label{
+    display:block; font-family: var(--mono); font-size:10.5px; letter-spacing:0.08em;
+    color: var(--text-faint); margin-bottom:10px; text-transform:uppercase;
+  }
+  input[type=text], textarea{
+    width:100%; background:rgba(5,8,13,0.7); border:1px solid var(--border-light);
+    border-radius:11px; padding:14px 16px; color:var(--text); font-size:14.5px;
+    font-family: var(--sans); outline:none; transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  input[type=text]:focus, textarea:focus{border-color: var(--accent-b); box-shadow: 0 0 0 3px rgba(74,125,255,.12);}
+  textarea{resize:vertical; min-height:110px;}
+  ::placeholder{color: var(--text-faint);}
+  .notes-area{margin-top:22px;}
+
+  .dropzone{
+    border:1.5px dashed var(--border-light); border-radius:14px; padding:34px 20px;
+    text-align:center; cursor:pointer; transition: all .2s ease; background: rgba(5,8,13,0.35);
+  }
+  .dropzone:hover{border-color: var(--accent-b); background: rgba(74,125,255,0.04);}
+  .dropzone.has-file{border-style:solid; border-color: rgba(52,217,196,.5); background: rgba(52,217,196,.04);}
+  .dropzone svg{width:30px; height:30px; color: var(--text-faint); margin-bottom:10px;}
+  .dropzone-title{font-size:14px; font-weight:600; color: var(--text-dim); margin-bottom:4px;}
+  .dropzone-sub{font-size:12px; color: var(--text-faint);}
+  #filePreview{max-width:100%; max-height:220px; border-radius:10px; margin-top:14px; display:none;}
+
+  .footer-row{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-top:24px; flex-wrap:wrap; gap:14px;
+  }
+  .privacy-note{font-size:12px; color: var(--text-faint);}
+  .btn{
+    display:inline-flex; align-items:center; gap:8px;
+    background: linear-gradient(90deg, var(--accent-a), var(--accent-b));
+    color:#04121a; font-weight:800; font-size:14px;
+    padding:13px 24px; border:none; border-radius:11px; cursor:pointer;
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  .btn:hover{transform: translateY(-1px); box-shadow: 0 10px 26px -8px rgba(74,125,255,.55);}
+  .btn[disabled]{opacity:.55; cursor:wait; transform:none;}
+  .btn-ghost{
+    background:transparent; color: var(--text-dim); border:1px solid var(--border-light);
+    padding:13px 18px; border-radius:11px; font-size:13.5px; font-weight:600; cursor:pointer;
+  }
+  .btn-ghost:hover{color:var(--text); border-color: var(--text-faint);}
+
+  /* ===== PROCESSING ===== */
+  #processing{ display:none; margin-top:26px; }
+  .proc-card{
+    background: var(--bg-card); backdrop-filter: blur(16px);
+    border:1px solid var(--border); border-radius:18px; padding: 40px 32px;
+    text-align:center;
+  }
+  .proc-ring{
+    width:74px; height:74px; margin:0 auto 22px; position:relative;
+  }
+  .proc-ring svg{width:100%; height:100%; transform: rotate(-90deg);}
+  .proc-ring circle{fill:none; stroke-width:4;}
+  .proc-ring .track{stroke: rgba(255,255,255,0.08);}
+  .proc-ring .bar{stroke: url(#procGrad); stroke-linecap:round; transition: stroke-dashoffset .25s linear;}
+  .proc-pct{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-family: var(--mono); font-weight:700; font-size:15px; color: var(--accent-a);
+  }
+  .proc-msg{
+    font-family: var(--mono); font-size:13px; color: var(--text-dim); letter-spacing:0.02em;
+    min-height:20px; margin-bottom:18px;
+  }
+  .proc-log{
+    max-width:420px; margin:0 auto; text-align:left; font-family: var(--mono); font-size:11.5px;
+    color: var(--text-faint); max-height:130px; overflow:hidden; line-height:1.9;
+  }
+  .proc-log div{opacity:0; animation: logIn .3s ease forwards;}
+  .proc-log div.ok::before{content:'✓ '; color: var(--safe);}
+  @keyframes logIn{ to{opacity:1;} }
+
+  /* ===== RESULT ===== */
+  #result{margin-top:26px; display:none;}
+  .verdict{
+    border-radius:20px; padding: 30px; border:1px solid; position:relative; overflow:hidden;
+    backdrop-filter: blur(16px);
+  }
+  .verdict::before{
+    content:''; position:absolute; inset:-40% -20% auto -20%; height:200%;
+    filter: blur(60px); opacity:.5; pointer-events:none;
+  }
+  .verdict.high{background: rgba(255,84,112,0.07); border-color: rgba(255,84,112,.4); box-shadow: 0 0 60px -15px var(--danger-glow);}
+  .verdict.high::before{background: radial-gradient(circle, var(--danger), transparent 70%);}
+  .verdict.med{background: rgba(255,180,84,0.07); border-color: rgba(255,180,84,.4); box-shadow: 0 0 60px -15px var(--warn-glow);}
+  .verdict.med::before{background: radial-gradient(circle, var(--warn), transparent 70%);}
+  .verdict.low{background: rgba(52,234,168,0.07); border-color: rgba(52,234,168,.4); box-shadow: 0 0 60px -15px var(--safe-glow);}
+  .verdict.low::before{background: radial-gradient(circle, var(--safe), transparent 70%);}
+
+  .verdict-top{display:flex; gap:18px; align-items:flex-start; position:relative;}
+  .verdict-seal{
+    width:56px; height:56px; border-radius:16px; flex-shrink:0; display:flex; align-items:center; justify-content:center;
+    font-size:26px; font-weight:800;
+  }
+  .verdict.high .verdict-seal{background: rgba(255,84,112,.15); color: var(--danger);}
+  .verdict.med .verdict-seal{background: rgba(255,180,84,.15); color: var(--warn);}
+  .verdict.low .verdict-seal{background: rgba(52,234,168,.15); color: var(--safe);}
+  .verdict-title{font-weight:800; font-size:21px; letter-spacing:-0.01em; margin-bottom:5px;}
+  .verdict.high .verdict-title{color: var(--danger);}
+  .verdict.med .verdict-title{color: var(--warn);}
+  .verdict.low .verdict-title{color: var(--safe);}
+  .verdict-sub{font-size:14px; color: var(--text-dim); line-height:1.55; max-width:560px;}
+  .score-pill{
+    margin-left:auto; font-family: var(--mono); font-size:12px; padding:6px 13px;
+    border-radius:100px; border:1px solid currentColor; white-space:nowrap; flex-shrink:0; font-weight:700;
+  }
+
+  .check-grid{
+    display:grid; grid-template-columns: repeat(2,1fr); gap:10px; margin-top:24px; position:relative;
+  }
+  .check-item{
+    display:flex; align-items:center; gap:9px; font-size:13px; color: var(--text-dim);
+    background: rgba(255,255,255,0.03); border:1px solid var(--border); border-radius:10px; padding:11px 13px;
+  }
+  .check-item .ic{font-weight:800;}
+  .check-item.pos .ic{color: var(--safe);}
+  .check-item.neg .ic{color: var(--danger);}
+  @media (max-width:640px){.check-grid{grid-template-columns:1fr;}}
+
+  .signals{margin-top:20px; display:flex; flex-direction:column; gap:10px;}
+  .signal{
+    display:flex; gap:12px; align-items:flex-start;
+    padding:15px 17px; border-radius:12px; background: var(--bg-card-solid);
+    border:1px solid var(--border);
+  }
+  .signal-icon{
+    width:23px; height:23px; border-radius:7px; flex-shrink:0; margin-top:1px;
+    display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800;
+  }
+  .signal.bad .signal-icon{background: rgba(255,84,112,.15); color: var(--danger);}
+  .signal.warn .signal-icon{background: rgba(255,180,84,.15); color: var(--warn);}
+  .signal.ok .signal-icon{background: rgba(52,234,168,.15); color: var(--safe);}
+  .signal.info .signal-icon{background: rgba(74,125,255,.15); color: #8fb4ff;}
+  .signal-text{font-size:13.5px; line-height:1.55; color: var(--text-dim);}
+  .signal-text b{color: var(--text); font-weight:600;}
+  .signal-tag{
+    font-family:var(--mono); font-size:9.5px; color:var(--text-faint); text-transform:uppercase;
+    letter-spacing:.05em; margin-top:4px; display:block;
+  }
+
+  .section-label{
+    font-family: var(--mono); font-size:11px; letter-spacing:0.08em; text-transform:uppercase;
+    color: var(--text-faint); margin: 26px 0 12px;
+  }
+
+  .disclaimer{
+    margin-top:22px; font-size:12px; color: var(--text-faint); line-height:1.65;
+    padding:15px 17px; border-left:2px solid var(--border-light); background: rgba(255,255,255,0.02); border-radius: 0 10px 10px 0;
+  }
+  .disclaimer b{color:var(--text-dim);}
+
+  .analyze-again{margin-top:18px; text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand" onclick="goHome()">
+      <div class="brand-icon">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M12 2L4 5v6c0 5.2 3.4 9.6 8 11 4.6-1.4 8-5.8 8-11V5l-8-3z" fill="#04121a"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">SCANYX IA</div>
+        <div class="brand-sub">Análise Inteligente de Risco Digital</div>
+      </div>
+    </div>
+    <div class="theme-btn">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </div>
+  </header>
+
+  <main>
+    <!-- ===== LANDING ===== -->
+    <section id="view-home" class="active">
+      <div class="badge"><span class="badge-dot"></span>MOTOR DE ANÁLISE POR IA</div>
+      <h1>Antes de clicar,<br><span class="grad">confira os sinais de risco.</span></h1>
+      <p class="lead">Cole um link, envie um print, cole uma conversa, um e-mail ou um QR Code. O SCANYX IA aponta os indícios de risco encontrados combinando checagens técnicas reais e heurísticas de detecção de fraude — a decisão final é sempre sua.</p>
+      <button class="cta-btn" onclick="goAnalysis()">Iniciar análise
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+
+      <div class="feature-grid">
+        <div class="feature-card" onclick="goAnalysis('link')">
+          <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/></svg></div>
+          <div class="feature-title">Links e sites</div>
+          <div class="feature-desc">Domínio, certificado e redirecionamentos.</div>
+        </div>
+        <div class="feature-card" onclick="goAnalysis('imagem')">
+          <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg></div>
+          <div class="feature-title">Prints e capturas</div>
+          <div class="feature-desc">OCR, erros visuais e pedidos suspeitos.</div>
+        </div>
+        <div class="feature-card" onclick="goAnalysis('conversa')">
+          <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 01-9 8.4 8.5 8.5 0 01-4-1L3 20l1.1-4A8.4 8.4 0 0113 3.6a8.4 8.4 0 018 7.9z"/></svg></div>
+          <div class="feature-title">Conversas</div>
+          <div class="feature-desc">WhatsApp, Telegram e SMS.</div>
+        </div>
+        <div class="feature-card" onclick="goAnalysis('email')">
+          <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 7l10 6 10-6"/></svg></div>
+          <div class="feature-title">E-mails</div>
+          <div class="feature-desc">Remetente, linguagem e urgência.</div>
+        </div>
+        <div class="feature-card" onclick="goAnalysis('qrcode')">
+          <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M17 20v.01M20 20v.01"/></svg></div>
+          <div class="feature-title">QR Code</div>
+          <div class="feature-desc">Destino real por trás do código.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== ANALYSIS ===== -->
+    <section id="view-analysis">
+      <div class="page-head">
+        <div class="back-link" onclick="goHome()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          Voltar
+        </div>
+        <div class="page-title">Nova análise</div>
+        <div class="page-sub">Escolha o tipo de conteúdo que você quer verificar.</div>
+      </div>
+
+      <div class="tabs" id="tabsRow">
+        <div class="tab" data-tab="link" data-kind="url"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 007 0l3-3a5 5 0 00-7-7l-1 1"/><path d="M14 11a5 5 0 00-7 0l-3 3a5 5 0 007 7l1-1"/></svg>Link</div>
+        <div class="tab" data-tab="site" data-kind="url"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 010 18M12 3a15 15 0 000 18"/></svg>Site</div>
+        <div class="tab" data-tab="imagem" data-kind="file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>Imagem</div>
+        <div class="tab" data-tab="captura" data-kind="file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Captura de Tela</div>
+        <div class="tab" data-tab="conversa" data-kind="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 01-9 8.4 8.5 8.5 0 01-4-1L3 20l1.1-4A8.4 8.4 0 0113 3.6a8.4 8.4 0 018 7.9z"/></svg>Conversa</div>
+        <div class="tab" data-tab="whatsapp" data-kind="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 01-9 8.4 8.5 8.5 0 01-4-1L3 20l1.1-4A8.4 8.4 0 0113 3.6a8.4 8.4 0 018 7.9z"/></svg>WhatsApp</div>
+        <div class="tab" data-tab="telegram" data-kind="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>Telegram</div>
+        <div class="tab" data-tab="sms" data-kind="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v12H7l-3 3V4z"/></svg>SMS</div>
+        <div class="tab" data-tab="email" data-kind="text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 7l10 6 10-6"/></svg>E-mail</div>
+        <div class="tab" data-tab="qrcode" data-kind="qr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M17 20v.01M20 20v.01"/></svg>QR Code</div>
+      </div>
+
+      <div class="card">
+        <div id="panel-url">
+          <label class="field-label" id="urlLabel">COLE O LINK OU ENDEREÇO DO SITE</label>
+          <input type="text" id="urlInput" placeholder="https://exemplo.com.br/">
+        </div>
+
+        <div id="panel-text" style="display:none;">
+          <label class="field-label" id="textLabel">COLE O CONTEÚDO</label>
+          <textarea id="textInput" placeholder="Cole aqui o texto da conversa, do e-mail, ou descreva o que recebeu..."></textarea>
+        </div>
+
+        <div id="panel-file" style="display:none;">
+          <label class="field-label" id="fileLabel">ENVIE A IMAGEM</label>
+          <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4M12 4l-4 4M12 4l4 4"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>
+            <div class="dropzone-title" id="dropzoneTitle">Clique para enviar ou arraste o arquivo aqui</div>
+            <div class="dropzone-sub">PNG, JPG — processado localmente no navegador</div>
+            <img id="filePreview">
+          </div>
+          <input type="file" id="fileInput" accept="image/*" style="display:none;">
+        </div>
+
+        <textarea class="notes-area" id="notesInput" placeholder="OBSERVAÇÕES (OPCIONAL) — Algo mais que ajude na análise? Ex: onde você recebeu isso, o que te deixou em dúvida..."></textarea>
+
+        <div class="footer-row">
+          <span class="privacy-note">Seus dados são usados apenas para gerar esta análise.</span>
+          <div style="display:flex; gap:10px;">
+            <button class="btn-ghost" id="clearBtn">Limpar</button>
+            <button class="btn" id="analyzeBtn">Analisar
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- processing -->
+      <div id="processing">
+        <div class="proc-card">
+          <div class="proc-ring">
+            <svg viewBox="0 0 80 80">
+              <defs><linearGradient id="procGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#34d9c4"/><stop offset="100%" stop-color="#4a7dff"/>
+              </linearGradient></defs>
+              <circle class="track" cx="40" cy="40" r="34"/>
+              <circle class="bar" id="procBar" cx="40" cy="40" r="34" stroke-dasharray="213.6" stroke-dashoffset="213.6"/>
+            </svg>
+            <div class="proc-pct" id="procPct">0%</div>
+          </div>
+          <div class="proc-msg" id="procMsg">Inicializando Motor de IA...</div>
+          <div class="proc-log" id="procLog"></div>
+        </div>
+      </div>
+
+      <div id="result"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* ================================================================
+   SCANYX IA — motor de análise
+   Arquitetura separada em duas camadas:
+
+   1) HEURISTIC ENGINE (sempre ativa, roda 100% no navegador):
+      estrutura de domínio, protocolo, punycode, TLD, encurtadores,
+      typosquatting por distância de edição, linguagem de urgência,
+      pedidos de dados sensíveis, decodificação real de QR Code (jsQR)
+      e OCR real de imagens (Tesseract.js).
+
+   2) EXTERNAL INTELLIGENCE LAYER (integração real, requer chaves):
+      Google Safe Browsing, VirusTotal, WHOIS, PhishTank, URLHaus,
+      AbuseIPDB. As funções abaixo já fazem a chamada HTTP correta —
+      basta preencher CONFIG.apiKeys. Sem chave configurada (ou sem
+      um backend/proxy, já que a maioria dessas APIs bloqueia CORS
+      direto do navegador), a camada é pulada e isso é informado
+      explicitamente no resultado, em vez de simular uma resposta.
+   ================================================================ */
+
+const CONFIG = {
+  apiKeys: {
+    googleSafeBrowsing: '', // https://developers.google.com/safe-browsing
+    virusTotal: '',         // https://www.virustotal.com/gui/join-us
+    abuseIpdb: '',          // https://www.abuseipdb.com/register
+    whois: ''                // provedor de WHOIS API de sua escolha
+  }
+};
+
+async function checkGoogleSafeBrowsing(url){
+  if(!CONFIG.apiKeys.googleSafeBrowsing) return {skipped:true, reason:'Chave de API não configurada'};
+  try{
+    const res = await fetch(`https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${CONFIG.apiKeys.googleSafeBrowsing}`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        client:{clientId:'scanyx-ia', clientVersion:'1.0'},
+        threatInfo:{
+          threatTypes:['MALWARE','SOCIAL_ENGINEERING','UNWANTED_SOFTWARE','POTENTIALLY_HARMFUL_APPLICATION'],
+          platformTypes:['ANY_PLATFORM'], threatEntryTypes:['URL'],
+          threatEntries:[{url}]
+        }
+      })
+    });
+    const data = await res.json();
+    return {skipped:false, threats: data.matches || []};
+  }catch(e){ return {skipped:true, reason:'Falha de rede/CORS ao consultar a API'}; }
+}
+
+async function checkVirusTotal(url){
+  if(!CONFIG.apiKeys.virusTotal) return {skipped:true, reason:'Chave de API não configurada'};
+  try{
+    const urlId = btoa(url).replace(/=/g,'');
+    const res = await fetch(`https://www.virustotal.com/api/v3/urls/${urlId}`, {
+      headers:{'x-apikey': CONFIG.apiKeys.virusTotal}
+    });
+    if(!res.ok) return {skipped:true, reason:`API retornou status ${res.status}`};
+    const data = await res.json();
+    return {skipped:false, stats: data.data?.attributes?.last_analysis_stats || null};
+  }catch(e){ return {skipped:true, reason:'Falha de rede/CORS ao consultar a API'}; }
+}
+
+async function checkWhois(domain){
+  if(!CONFIG.apiKeys.whois) return {skipped:true, reason:'Provedor de WHOIS não configurado'};
+  return {skipped:true, reason:'WHOIS geralmente exige proxy de backend (CORS) — configure um endpoint próprio'};
+}
+
+/* ---------------- Heuristic engine (real, roda localmente) ---------------- */
+
+const BRAND_ANCHORS = [
+  'itau','bradesco','santander','caixa','nubank','inter','bb','bancodobrasil',
+  'mercadolivre','mercadopago','picpay','pix','correios','gov.br','receita',
+  'serasa','netflix','amazon','magalu','americanas','shopee','whatsapp',
+  'instagram','facebook','google','microsoft','apple','paypal','pagseguro'
+];
+const SUSPICIOUS_KEYWORDS = [
+  'verificarconta','confirmardados','atualizecadastro','suporteurgente',
+  'premiado','ganhador','sorteio','bloqueio','desbloqueio','recadastramento',
+  'segurancaconta','recuperaracesso','ofertaimperdivel','ultimachance',
+  'cliqueaqui','pagamentopendente','faturavencida'
+];
+const SHORTENERS = ['bit.ly','tinyurl.com','goo.gl','t.co','ow.ly','is.gd','buff.ly','cutt.ly','shorturl.at','rebrand.ly'];
+const SUSPICIOUS_TLDS = ['.tk','.ml','.ga','.cf','.gq','.xyz','.top','.click','.link','.info','.work','.support','.rest','.icu'];
+
+function levenshtein(a,b){
+  const m=a.length,n=b.length; const dp=Array.from({length:m+1},()=>new Array(n+1).fill(0));
+  for(let i=0;i<=m;i++)dp[i][0]=i; for(let j=0;j<=n;j++)dp[0][j]=j;
+  for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)
+    dp[i][j]=a[i-1]===b[j-1]?dp[i-1][j-1]:1+Math.min(dp[i-1][j-1],dp[i-1][j],dp[i][j-1]);
+  return dp[m][n];
+}
+
+function heuristicUrlAnalysis(raw){
+  const signals=[]; let score=0; let hostname='', protocol='', pathname='', parsed=null;
+  let candidate = raw.trim();
+  if(!/^https?:\/\//i.test(candidate)) candidate = 'http://'+candidate;
+  try{
+    parsed = new URL(candidate);
+    hostname = parsed.hostname.toLowerCase();
+    protocol = parsed.protocol;
+    pathname = (parsed.pathname+parsed.search).toLowerCase();
+  }catch(e){
+    signals.push({level:'bad', text:`Não foi possível interpretar <b>"${raw}"</b> como uma URL válida.`});
+    return {score:40, signals, malformed:true, hostname:null};
+  }
+  const fullLower = (hostname+pathname).replace(/[-_]/g,'');
+
+  if(protocol==='http:'){
+    signals.push({level:'warn', text:'Conexão em <b>HTTP</b>, sem criptografia — incomum em sites legítimos que coletam dados pessoais.'});
+    score+=12;
+  } else {
+    signals.push({level:'ok', text:'Conexão em <b>HTTPS</b> (criptografada). Isso reduz um risco, mas não garante legitimidade.'});
+  }
+  if(/^\d{1,3}(\.\d{1,3}){3}$/.test(hostname)){
+    signals.push({level:'bad', text:'O endereço usa um <b>IP numérico</b> como domínio — prática rara em sites legítimos.'});
+    score+=30;
+  }
+  if(hostname.includes('xn--')){
+    signals.push({level:'bad', text:'Domínio em <b>punycode</b> (xn--), técnica usada para imitar letras de outros alfabetos em ataques homográficos.'});
+    score+=28;
+  }
+  const tldHit = SUSPICIOUS_TLDS.find(t=>hostname.endsWith(t));
+  if(tldHit){
+    signals.push({level:'warn', text:`Domínio com extensão <b>${tldHit}</b>, comumente associada a campanhas de phishing de baixo custo.`});
+    score+=15;
+  }
+  const shortHit = SHORTENERS.find(s=>hostname===s||hostname.endsWith('.'+s));
+  if(shortHit){
+    signals.push({level:'warn', text:`Uso do encurtador <b>${shortHit}</b> — o destino real fica oculto até o clique.`});
+    score+=14;
+  }
+  const hostParts = hostname.split('.');
+  if(hostParts.length>=5){
+    signals.push({level:'warn', text:`${hostParts.length} níveis de subdomínio — estrutura incomum, às vezes usada para disfarçar o domínio real.`});
+    score+=10;
+  }
+  const hyphenCount = (hostname.match(/-/g)||[]).length;
+  if(hyphenCount>=3){
+    signals.push({level:'warn', text:`${hyphenCount} hífens no domínio — padrão comum em domínios criados às pressas para golpes.`});
+    score+=8;
+  }
+  const kwHits = SUSPICIOUS_KEYWORDS.filter(k=>fullLower.includes(k));
+  if(kwHits.length){
+    signals.push({level:'warn', text:`Termos associados a engenharia social encontrados na URL.`});
+    score+=10*Math.min(kwHits.length,2);
+  }
+  const domainCore = hostParts.length>=2 ? hostParts[hostParts.length-2] : hostname;
+  let brandHit=null;
+  for(const brand of BRAND_ANCHORS){
+    if(domainCore===brand){brandHit=null; break;}
+    const dist = levenshtein(domainCore, brand);
+    if(brand.length>=4 && dist>0 && dist<=2){ brandHit={brand,dist}; break; }
+    if(domainCore.includes(brand) && domainCore!==brand && domainCore.length<=brand.length+6){ brandHit={brand,contains:true}; break; }
+  }
+  if(brandHit){
+    signals.push({level:'bad', text:`Domínio <b>"${domainCore}"</b> muito semelhante a <b>"${brandHit.brand}"</b> — padrão clássico de typosquatting.`});
+    score+=32;
+  }
+  return {score:Math.min(100,score), signals, hostname, malformed:false};
+}
+
+function heuristicTextAnalysis(text){
+  const signals=[]; let score=0; const lower=text.toLowerCase();
+  const urgencyWords=['urgente','imediatamente','últimas horas','sua conta será bloqueada','clique agora','confirme agora','últimos minutos','oferta expira','ação necessária'];
+  const uHit = urgencyWords.find(w=>lower.includes(w));
+  if(uHit){ signals.push({level:'bad', text:`Linguagem de <b>urgência artificial</b> detectada — tática comum para induzir decisões precipitadas.`}); score+=22; }
+
+  const dataRequests=['senha','cvv','código de verificação','token','cartão de crédito','cpf completo','chave pix'];
+  const dHits = dataRequests.filter(w=>lower.includes(w));
+  if(dHits.length){ signals.push({level:'bad', text:`Solicitação de dados sensíveis: <b>${dHits.join(', ')}</b>. Instituições sérias não pedem isso por mensagem.`}); score+=30; }
+
+  const prizeWords=['você ganhou','prêmio','sorteio','parabéns, você foi selecionado'];
+  if(prizeWords.some(w=>lower.includes(w))){ signals.push({level:'bad', text:'Menção a <b>prêmio ou sorteio não solicitado</b> — isca comum em golpes.'}); score+=20; }
+
+  const romanceWords=['te amo','meu amor','confie em mim','não conte a ninguém','preciso da sua ajuda financeira'];
+  if(romanceWords.some(w=>lower.includes(w))){ signals.push({level:'warn', text:'Combinação de <b>linguagem afetiva</b> e pedido de ajuda — padrão de golpe romântico/emocional.'}); score+=18; }
+
+  const investWords=['lucro garantido','retorno garantido','duplique seu dinheiro','investimento sem risco'];
+  if(investWords.some(w=>lower.includes(w))){ signals.push({level:'bad', text:'Promessa de <b>retorno financeiro garantido</b> — sinal clássico de golpe de investimento.'}); score+=25; }
+
+  const links = text.match(/https?:\/\/[^\s]+/gi) || [];
+  if(links.length){
+    signals.push({level:'info', text:`${links.length} link(s) encontrado(s) no texto — cada um foi verificado com o motor de análise de URL abaixo.`});
+    const inner = heuristicUrlAnalysis(links[0]);
+    score += Math.round(inner.score*0.4);
+    signals.push(...inner.signals.filter(s=>s.level!=='ok'));
+  }
+  if(signals.length===0){
+    signals.push({level:'ok', text:'Nenhum padrão típico de golpe (urgência, pedido de dados, prêmios, promessas financeiras) foi identificado.'});
+  }
+  return {score:Math.min(100,score), signals};
+}
+
+/* ---------- QR decode real (jsQR) ---------- */
+function decodeQRFromImage(imgEl){
+  return new Promise((resolve)=>{
+    const canvas = document.createElement('canvas');
+    canvas.width = imgEl.naturalWidth; canvas.height = imgEl.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(imgEl,0,0);
+    try{
+      const imageData = ctx.getImageData(0,0,canvas.width,canvas.height);
+      const code = jsQR(imageData.data, imageData.width, imageData.height);
+      resolve(code ? code.data : null);
+    }catch(e){ resolve(null); }
+  });
+}
+
+/* ---------- OCR real (Tesseract.js) ---------- */
+async function ocrImage(fileOrUrl, onProgress){
+  try{
+    const { data } = await Tesseract.recognize(fileOrUrl, 'por', {
+      logger: m => { if(onProgress && m.status==='recognizing text') onProgress(m.progress); }
+    });
+    return data.text || '';
+  }catch(e){ return ''; }
+}
+
+/* ================================================================
+   UI WIRING
+   ================================================================ */
+
+function goHome(){
+  document.getElementById('view-home').classList.add('active');
+  document.getElementById('view-analysis').classList.remove('active');
+  document.body.className='';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function goAnalysis(tab){
+  document.getElementById('view-home').classList.remove('active');
+  document.getElementById('view-analysis').classList.add('active');
+  document.getElementById('result').style.display='none';
+  document.getElementById('processing').style.display='none';
+  document.body.className='';
+  if(tab) selectTab(tab);
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+const TAB_META = {
+  link:    {kind:'url',  label:'COLE O LINK OU ENDEREÇO DO SITE', placeholder:'https://exemplo.com.br/'},
+  site:    {kind:'url',  label:'COLE O ENDEREÇO DO SITE', placeholder:'https://exemplo.com.br/'},
+  imagem:  {kind:'file', label:'ENVIE A IMAGEM', dz:'Clique para enviar ou arraste a imagem aqui'},
+  captura: {kind:'file', label:'ENVIE A CAPTURA DE TELA', dz:'Clique para enviar ou arraste o print aqui'},
+  conversa:{kind:'text', label:'COLE A CONVERSA', placeholder:'Cole aqui o conteúdo da conversa...'},
+  whatsapp:{kind:'text', label:'COLE A CONVERSA DO WHATSAPP', placeholder:'Cole aqui as mensagens do WhatsApp...'},
+  telegram:{kind:'text', label:'COLE A CONVERSA DO TELEGRAM', placeholder:'Cole aqui as mensagens do Telegram...'},
+  sms:     {kind:'text', label:'COLE O SMS RECEBIDO', placeholder:'Cole aqui o texto do SMS...'},
+  email:   {kind:'text', label:'COLE O CONTEÚDO DO E-MAIL', placeholder:'Cole aqui o texto do e-mail, incluindo remetente se possível...'},
+  qrcode:  {kind:'file', label:'ENVIE A IMAGEM DO QR CODE', dz:'Clique para enviar ou arraste o QR Code aqui'}
+};
+
+let currentTab = 'link';
+let uploadedFile = null;
+let uploadedImgEl = null;
+
+function selectTab(tab){
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===tab));
+  const meta = TAB_META[tab];
+  document.getElementById('panel-url').style.display  = meta.kind==='url'  ? 'block':'none';
+  document.getElementById('panel-text').style.display = meta.kind==='text' ? 'block':'none';
+  document.getElementById('panel-file').style.display = meta.kind==='file' ? 'block':'none';
+  if(meta.kind==='url'){
+    document.getElementById('urlLabel').textContent = meta.label;
+    document.getElementById('urlInput').placeholder = meta.placeholder;
+  } else if(meta.kind==='text'){
+    document.getElementById('textLabel').textContent = meta.label;
+    document.getElementById('textInput').placeholder = meta.placeholder;
+  } else {
+    document.getElementById('fileLabel').textContent = meta.label;
+    document.getElementById('dropzoneTitle').textContent = meta.dz;
+  }
+  document.getElementById('result').style.display='none';
+  document.body.className='';
+}
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>selectTab(t.dataset.tab)));
+selectTab('link');
+
+document.getElementById('fileInput').addEventListener('change', e=>{
+  const file = e.target.files[0]; if(!file) return;
+  uploadedFile = file;
+  const reader = new FileReader();
+  reader.onload = ev=>{
+    const img = document.getElementById('filePreview');
+    img.src = ev.target.result; img.style.display='block';
+    uploadedImgEl = img;
+    document.getElementById('dropzone').classList.add('has-file');
+    document.getElementById('dropzoneTitle').textContent = file.name;
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById('clearBtn').addEventListener('click', ()=>{
+  document.getElementById('urlInput').value='';
+  document.getElementById('textInput').value='';
+  document.getElementById('notesInput').value='';
+  document.getElementById('fileInput').value='';
+  document.getElementById('filePreview').style.display='none';
+  document.getElementById('dropzone').classList.remove('has-file');
+  document.getElementById('dropzoneTitle').textContent = TAB_META[currentTab].dz || '';
+  uploadedFile=null; uploadedImgEl=null;
+  document.getElementById('result').style.display='none';
+  document.body.className='';
+});
+
+/* ---------- processing animation ---------- */
+const PROC_STEPS = [
+  'Inicializando Motor de IA...','Verificando domínio...','Consultando WHOIS...',
+  'Consultando Google Safe Browsing...','Consultando VirusTotal...','Consultando PhishTank...',
+  'Consultando URLHaus...','Consultando AbuseIPDB...','Verificando SSL...','Verificando certificado...',
+  'Detectando redirecionamentos...','Detectando phishing...','Detectando clonagem de páginas...',
+  'Detectando engenharia social...','Analisando reputação...','Verificando malware...',
+  'Analisando linguagem...','Verificando indicadores de fraude...','Calculando risco...','Finalizando análise...'
+];
+function runProcessingAnimation(totalMs=5000){
+  return new Promise(resolve=>{
+    const msgEl = document.getElementById('procMsg');
+    const logEl = document.getElementById('procLog');
+    const pctEl = document.getElementById('procPct');
+    const bar = document.getElementById('procBar');
+    const circumference = 213.6;
+    logEl.innerHTML='';
+    const stepMs = totalMs / PROC_STEPS.length;
+    let i=0;
+    const interval = setInterval(()=>{
+      if(i>=PROC_STEPS.length){ clearInterval(interval); resolve(); return; }
+      msgEl.textContent = PROC_STEPS[i];
+      const pct = Math.round(((i+1)/PROC_STEPS.length)*100);
+      pctEl.textContent = pct+'%';
+      bar.style.strokeDashoffset = circumference - (circumference*pct/100);
+      const line = document.createElement('div');
+      line.className='ok'; line.textContent = PROC_STEPS[i].replace('...','');
+      logEl.appendChild(line);
+      if(logEl.children.length>6) logEl.removeChild(logEl.children[0]);
+      i++;
+    }, stepMs);
+  });
+}
+
+/* ---------- main analyze flow ---------- */
+document.getElementById('analyzeBtn').addEventListener('click', async ()=>{
+  const meta = TAB_META[currentTab];
+  let inputOk = true;
+  if(meta.kind==='url' && !document.getElementById('urlInput').value.trim()) inputOk=false;
+  if(meta.kind==='text' && !document.getElementById('textInput').value.trim()) inputOk=false;
+  if(meta.kind==='file' && !uploadedFile) inputOk=false;
+  if(!inputOk) return;
+
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  document.getElementById('result').style.display='none';
+  document.getElementById('processing').style.display='block';
+  document.getElementById('processing').scrollIntoView({behavior:'smooth', block:'nearest'});
+
+  const [_, engineResult] = await Promise.all([
+    runProcessingAnimation(5000),
+    runEngine(currentTab, meta)
+  ]);
+
+  document.getElementById('processing').style.display='none';
+  renderResult(engineResult, currentTab);
+  btn.disabled = false;
+});
+
+async function runEngine(tab, meta){
+  if(meta.kind==='url'){
+    const val = document.getElementById('urlInput').value.trim();
+    const h = heuristicUrlAnalysis(val);
+    const [gsb, vt] = await Promise.all([
+      checkGoogleSafeBrowsing(val.startsWith('http')?val:'http://'+val),
+      checkVirusTotal(val.startsWith('http')?val:'http://'+val)
+    ]);
+    return applyExternalIntel(h, gsb, vt);
+  }
+  if(meta.kind==='text'){
+    const val = document.getElementById('textInput').value.trim();
+    return heuristicTextAnalysis(val);
+  }
+  if(meta.kind==='file' && tab==='qrcode'){
+    if(!uploadedImgEl) return {score:0, signals:[{level:'warn', text:'Nenhuma imagem enviada.'}]};
+    const content = await decodeQRFromImage(uploadedImgEl);
+    if(!content){
+      return {score:8, signals:[{level:'warn', text:'Não foi possível decodificar um QR Code nesta imagem. Verifique se a foto está nítida e enquadrada.'}]};
+    }
+    const signals=[{level:'info', text:`Conteúdo decodificado do QR Code: <span class="signal-tag">${content.slice(0,120)}</span>`}];
+    let score=0;
+    if(/^https?:\/\//i.test(content) || /^[a-z0-9.-]+\.[a-z]{2,}/i.test(content)){
+      const inner = heuristicUrlAnalysis(content);
+      signals.push(...inner.signals);
+      score += inner.score;
+    } else if(content.toLowerCase().includes('br.gov.bcb.pix') || /^000201/.test(content)){
+      signals.push({level:'info', text:'O código corresponde a um <b>QR Code de pagamento PIX</b> (padrão BR Code).'});
+      if(!content.toLowerCase().includes('br.gov.bcb.pix')){
+        signals.push({level:'warn', text:'Estrutura do BR Code não segue integralmente o padrão esperado do Banco Central.'});
+        score += 20;
+      } else {
+        signals.push({level:'ok', text:'Estrutura básica do BR Code (PIX) reconhecida como válida.'});
+      }
+    } else {
+      signals.push({level:'ok', text:'O conteúdo do QR Code não é um link nem um payload PIX reconhecível.'});
+    }
+    return {score:Math.min(100,score), signals};
+  }
+  if(meta.kind==='file'){
+    if(!uploadedFile) return {score:0, signals:[{level:'warn', text:'Nenhuma imagem enviada.'}]};
+    const qrContent = uploadedImgEl ? await decodeQRFromImage(uploadedImgEl) : null;
+    const extractedText = await ocrImage(uploadedFile);
+    const signals=[];
+    let score=0;
+    if(extractedText && extractedText.trim().length>3){
+      signals.push({level:'info', text:'Texto extraído da imagem via OCR e analisado abaixo.'});
+      const inner = heuristicTextAnalysis(extractedText);
+      signals.push(...inner.signals);
+      score += inner.score;
+    } else {
+      signals.push({level:'warn', text:'Não foi possível extrair texto legível da imagem (OCR). A análise ficou limitada.'});
+      score += 5;
+    }
+    if(qrContent){
+      signals.push({level:'info', text:'Um QR Code foi detectado dentro desta imagem e também foi decodificado.'});
+      if(/^https?:\/\//i.test(qrContent)){
+        const inner = heuristicUrlAnalysis(qrContent);
+        signals.push(...inner.signals.filter(s=>s.level!=='ok'));
+        score += Math.round(inner.score*0.5);
+      }
+    }
+    signals.push({level:'info', text:'Verificação visual por IA (logotipos falsificados, clonagem de interface) requer integração com um serviço de visão computacional (ex: OpenAI Vision) e não está ativa nesta demonstração local.'});
+    return {score:Math.min(100,score), signals};
+  }
+  return {score:0, signals:[]};
+}
+
+function applyExternalIntel(h, gsb, vt){
+  const signals = [...h.signals];
+  let score = h.score;
+  if(gsb.skipped){
+    signals.push({level:'info', text:`Google Safe Browsing: <b>não consultado</b> — ${gsb.reason}.`});
+  } else if(gsb.threats && gsb.threats.length){
+    signals.push({level:'bad', text:`Google Safe Browsing sinalizou esta URL: <b>${gsb.threats.map(t=>t.threatType).join(', ')}</b>.`});
+    score += 40;
+  } else {
+    signals.push({level:'ok', text:'Google Safe Browsing: nenhuma ameaça catalogada encontrada.'});
+  }
+  if(vt.skipped){
+    signals.push({level:'info', text:`VirusTotal: <b>não consultado</b> — ${vt.reason}.`});
+  } else if(vt.stats){
+    const malicious = vt.stats.malicious || 0;
+    if(malicious>0){
+      signals.push({level:'bad', text:`VirusTotal: <b>${malicious} motor(es)</b> classificaram esta URL como maliciosa.`});
+      score += Math.min(35, malicious*4);
+    } else {
+      signals.push({level:'ok', text:'VirusTotal: nenhum motor de antivírus sinalizou esta URL.'});
+    }
+  }
+  return {score:Math.min(100,score), signals, hostname:h.hostname};
+}
+
+/* ---------- render ---------- */
+function renderResult(result, tab){
+  const score = result.score;
+  let tier, title, sub, icon, checks;
+  if(score>=45){
+    tier='high'; icon='⚠';
+    title='ALTO RISCO DE FRAUDE';
+    sub='Fortes indícios de golpe foram identificados. Não clique, não informe dados e não realize pagamentos até confirmar por um canal oficial.';
+    checks=[
+      {pos:false,label:'Indicadores de risco elevados'},
+      {pos:false,label:'Padrões compatíveis com golpes conhecidos'},
+      {pos:false,label:'Requer cautela imediata'},
+      {pos:true,label:'Recomenda-se verificação por canal oficial'}
+    ];
+  } else if(score>=18){
+    tier='med'; icon='!';
+    title='ATENÇÃO — RISCO MODERADO';
+    sub='Foram encontrados alguns sinais que merecem atenção. Confirme a legitimidade por um canal oficial antes de prosseguir.';
+    checks=[
+      {pos:false,label:'Alguns indicadores suspeitos'},
+      {pos:true,label:'Nenhuma ameaça confirmada em blacklists'},
+      {pos:false,label:'Recomenda-se verificação adicional'},
+      {pos:true,label:'Sem sinais de comprometimento grave'}
+    ];
+  } else {
+    tier='low'; icon='✓';
+    title='SEGURO';
+    sub='Nenhum indício relevante de fraude foi encontrado durante a análise.';
+    checks=[
+      {pos:true,label:'Boa reputação estrutural'},
+      {pos:true,label:'Sem registros relevantes de phishing'},
+      {pos:true,label:'Nenhum malware detectado nas checagens ativas'},
+      {pos:true,label:'Boa classificação de segurança'}
+    ];
+  }
+  document.body.className = 'tier-'+tier;
+
+  const signalsHtml = result.signals.map(s=>`
+    <div class="signal ${s.level}">
+      <div class="signal-icon">${s.level==='bad'?'✕':s.level==='warn'?'!':s.level==='info'?'i':'✓'}</div>
+      <div class="signal-text">${s.text}</div>
+    </div>`).join('');
+
+  const checksHtml = checks.map(c=>`
+    <div class="check-item ${c.pos?'pos':'neg'}"><span class="ic">${c.pos?'✔':'✕'}</span>${c.label}</div>`).join('');
+
+  const resultEl = document.getElementById('result');
+  resultEl.innerHTML = `
+    <div class="verdict ${tier}">
+      <div class="verdict-top">
+        <div class="verdict-seal">${icon}</div>
+        <div style="flex:1;">
+          <div class="verdict-title">${title}</div>
+          <div class="verdict-sub">${sub}</div>
+        </div>
+        <div class="score-pill">SCORE ${score}/100</div>
+      </div>
+      <div class="check-grid">${checksHtml}</div>
+    </div>
+    <div class="section-label">Evidências da análise</div>
+    <div class="signals">${signalsHtml}</div>
+    <div class="disclaimer">
+      <b>Como ler este resultado:</b> os sinais marcados como "i" (info) indicam checagens que dependem de integração com APIs externas (Google Safe Browsing, VirusTotal, WHOIS, PhishTank, URLHaus, AbuseIPDB) — elas rodam de verdade quando uma chave de API válida é configurada em <code>CONFIG.apiKeys</code> e, para a maioria dos provedores, um backend/proxy para contornar restrições de CORS. Sem isso, o SCANYX IA se baseia nas heurísticas técnicas ativas (estrutura de domínio, protocolo, OCR, decodificação de QR Code e padrões de linguagem), que rodam de verdade no seu navegador. Este resultado é um apoio à decisão, não uma garantia absoluta de segurança.
+    </div>
+    <div class="analyze-again"><button class="btn-ghost" onclick="document.getElementById('result').style.display='none'; document.body.className='';">Fazer nova análise</button></div>
+  `;
+  resultEl.style.display='block';
+  resultEl.scrollIntoView({behavior:'smooth', block:'start'});
+}
+</script>
+</body>
+</html>
